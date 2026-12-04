@@ -98,7 +98,7 @@
     <div class="launcher">
       <section class="panel">
         <div class="head">
-          <div>MU Marks Assistant<small>Dynamic class/component detection | Preview before saving</small></div>
+          <div>MU Marks Assistant<small>Dynamic class/component detection | Created by Niraj Bhagchandani</small></div>
           <button class="collapse" id="collapse" type="button">_</button>
         </div>
         <div class="body" id="mainBody">
