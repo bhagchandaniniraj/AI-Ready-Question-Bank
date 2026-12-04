@@ -1,0 +1,12 @@
+MU Marks Assistant v0.2.5 - Validation Notes
+
+Change in this version: Added the visible menu credit line "Created by Niraj Bhagchandani" at the bottom of the assistant panel.
+
+Node.js syntax check: To be performed during packaging.
+Reported Sys no-undef issue: source accesses the ASP.NET AJAX global using window['Sys'].
+Reported curly error in parseInput else branch: explicit braces are present.
+CSV template: unchanged (Enrollment No,Marks).
+
+ESLint itself is not installed in the build environment, so this is not a full ESLint certification.
+
+Live Marwadi University testing has not been performed. The supplied HTML did not contain the student table generated after clicking Get Student. Verify the student table and marks input field using diagnostics before any real marks submission.

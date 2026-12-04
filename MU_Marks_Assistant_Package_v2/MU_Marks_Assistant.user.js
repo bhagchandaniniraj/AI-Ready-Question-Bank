@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         MU Marks Assistant - Dynamic Component Selector
 // @namespace    local.mu.marks.assistant
-// @version      0.2.0
+// @version      0.2.5
 // @description  Scan the MU marks page, select a dynamically detected class/component, match marks by enrolment number, preview, and save only after confirmation.
-// @match        https://academic.marwadiuniversity.ac.in:553/ExamMarksEntry.aspx*
+// @include      /^https:\/\/academic\.marwadiuniversity\.ac\.in:553\/ExamMarksEntry\.aspx(?:[?#].*)?$/
 // @run-at       document-idle
 // @grant        none
 // ==/UserScript==
@@ -69,6 +69,8 @@
       .status.warn { background:#fffbeb; color:#92400e; }
       .status.bad { background:#fef2f2; color:#991b1b; }
       .foot { margin-top:8px; color:#64748b; font-size:10px; }
+      .creator-credit { margin-top:12px; padding-top:9px; border-top:1px solid #e2e8f0; color:#64748b; text-align:center; font-size:10px; letter-spacing:.15px; }
+      .creator-credit strong { color:#334155; font-weight:700; }
       .divider { height:1px; background:#e2e8f0; margin:13px 0; }
       .modal { position:fixed; inset:0; z-index:2147483001; display:flex; align-items:center; justify-content:center; padding:14px; background:rgba(15,23,42,.62); color:#172033; font:14px/1.45 Arial,sans-serif; }
       .modal[hidden] { display:none; }
@@ -122,6 +124,7 @@
           <div class="status" id="status" role="status">Ready. Select a class/component above, then open it to load its student list.</div>
           <div class="foot">CSV format is unchanged. Input stays in this browser tab. The script does not handle your portal login or password.</div>
           <div class="row"><button class="secondary" id="diagnostics" type="button">Copy form diagnostics</button></div>
+          <div class="creator-credit">Created by <strong>Niraj Bhagchandani</strong></div>
         </div>
       </section>
     </div>
@@ -368,7 +371,9 @@
         row.push(field); field = '';
         if (row.some((cell) => String(cell).trim() !== '')) rows.push(row);
         row = [];
-      } else field += ch;
+      } else {
+        field += ch;
+      }
     }
     row.push(field);
     if (row.some((cell) => String(cell).trim() !== '')) rows.push(row);
@@ -390,11 +395,14 @@
     let delimiter = '\t';
     if (!cleaned.includes('\t')) delimiter = cleaned.includes(',') ? ',' : (cleaned.includes(';') ? ';' : null);
     let rows;
-    if (delimiter) rows = parseDelimited(cleaned, delimiter);
-    else rows = cleaned.split(/\r?\n/).filter(Boolean).map((line) => {
-      const match = line.trim().match(/^(\S+)\s+(.+)$/);
-      return match ? [match[1], match[2]] : [line.trim()];
-    });
+    if (delimiter) {
+      rows = parseDelimited(cleaned, delimiter);
+    } else {
+      rows = cleaned.split(/\r?\n/).filter(Boolean).map((line) => {
+        const match = line.trim().match(/^(\S+)\s+(.+)$/);
+        return match ? [match[1], match[2]] : [line.trim()];
+      });
+    }
 
     const errors = [];
     const records = [];
@@ -572,8 +580,12 @@
     currentPlan.matches.forEach((match) => {
       const parsed = parseMark(match.proposed);
       if (!parsed.ok) problems.push(match.enrolment + ': ' + parsed.error);
-      else if (parsed.value > currentPlan.maxMarks) problems.push(match.enrolment + ': marks exceed maximum ' + currentPlan.maxMarks + '.');
-      else if (parsed.value < -1) problems.push(match.enrolment + ': invalid negative marks.');
+      else if (parsed.value > currentPlan.maxMarks) {
+        problems.push(match.enrolment + ': marks exceed maximum ' + currentPlan.maxMarks + '.');
+      }
+      else if (parsed.value < -1) {
+        problems.push(match.enrolment + ': invalid negative marks.');
+      }
       else {
         match.mark = parsed.value;
         if (match.existing !== '' && match.existing !== String(parsed.value) && !overwrite) problems.push(match.enrolment + ': already has marks (' + match.existing + '). Enable overwrite only if you intend to replace them.');
@@ -648,7 +660,9 @@
     }
     showReview(plan);
     if (plan.errors.length) setStatus('Preview opened with validation errors. Nothing can be saved until they are resolved.', 'bad');
-    else setStatus('Preview ready. Verify the selected class/component and every proposed mark before confirming.', 'good');
+    else {
+      setStatus('Preview ready. Verify the selected class/component and every proposed mark before confirming.', 'good');
+    }
     if (source === 'auto' && plan.errors.length) safeSessionRemove(PENDING_OPEN_KEY);
     return !plan.errors.length;
   }
@@ -702,7 +716,7 @@
 
   function buildDiagnostics() {
     const lines = [];
-    lines.push('MU Marks Assistant diagnostics v0.2.0');
+    lines.push('MU Marks Assistant diagnostics v0.2.5');
     lines.push('Page: ' + location.pathname);
     const buttons = Array.from(document.querySelectorAll('input[id*="btnViewStudent"],button[id*="btnViewStudent"]')).filter(isVisible);
     lines.push('Detected visible component buttons: ' + buttons.length);
@@ -806,8 +820,9 @@
   // ASP.NET AJAX partial postbacks (UpdatePanel) complete through PageRequestManager.
   // Waiting for endRequest ensures we inspect the newly rendered component roster, not the previous one.
   try {
-    if (window.Sys && Sys.WebForms && Sys.WebForms.PageRequestManager) {
-      Sys.WebForms.PageRequestManager.getInstance().add_endRequest(() => {
+    const aspNetAjax = window['Sys'];
+    if (aspNetAjax && aspNetAjax.WebForms && aspNetAjax.WebForms.PageRequestManager) {
+      aspNetAjax.WebForms.PageRequestManager.getInstance().add_endRequest(() => {
         scanComponents();
         scheduleAutoPreview();
       });
